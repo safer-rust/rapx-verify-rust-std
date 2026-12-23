@@ -146,6 +146,9 @@ pub impl(crate) const unsafe trait SliceIndex<T: ?Sized> {
     ///
     /// [undefined behavior]: https://doc.rust-lang.org/reference/behavior-considered-undefined.html
     #[unstable(feature = "slice_index_methods", issue = "none")]
+    #[cfg_attr(rapx, rapx::ensures(SliceOffset(return, slice, self)))]
+    #[cfg_attr(rapx, rapx::ensures(InBound(return, Self::Output)))]
+    #[cfg_attr(rapx, rapx::ensures(Ptr2Ref(return, Self::Output) if Ptr2Ref(slice, T)))]
     unsafe fn get_unchecked(self, slice: *const T) -> *const Self::Output;
 
     /// Returns a mutable pointer to the output at this location, without
@@ -158,6 +161,9 @@ pub impl(crate) const unsafe trait SliceIndex<T: ?Sized> {
     ///
     /// [undefined behavior]: https://doc.rust-lang.org/reference/behavior-considered-undefined.html
     #[unstable(feature = "slice_index_methods", issue = "none")]
+    #[cfg_attr(rapx, rapx::ensures(SliceOffset(return, slice, self)))]
+    #[cfg_attr(rapx, rapx::ensures(InBound(return, Self::Output)))]
+    #[cfg_attr(rapx, rapx::ensures(Ptr2Ref(return, Self::Output) if Ptr2Ref(slice, T)))]
     unsafe fn get_unchecked_mut(self, slice: *mut T) -> *mut Self::Output;
 
     /// Returns a shared reference to the output at this location, panicking

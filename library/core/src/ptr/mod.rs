@@ -1528,6 +1528,12 @@ unsafe fn swap_nonoverlapping_bytes(x: *mut u8, y: *mut u8, bytes: NonZero<usize
         chunks: NonZero<usize>,
     ) {
         let chunks = chunks.get();
+        // @loop_entry selects the memory before the first iteration. Bounds use the current i.
+        #[cfg_attr(rapx, rapx::loops::invariant(i <= chunks))]
+        #[cfg_attr(rapx, rapx::loops::invariant(mem(x, 0..i) == mem(y, 0..i)@loop_entry))]
+        #[cfg_attr(rapx, rapx::loops::invariant(mem(y, 0..i) == mem(x, 0..i)@loop_entry))]
+        #[cfg_attr(rapx, rapx::loops::invariant(mem(x, i..chunks) == mem(x, i..chunks)@loop_entry))]
+        #[cfg_attr(rapx, rapx::loops::invariant(mem(y, i..chunks) == mem(y, i..chunks)@loop_entry))]
         for i in 0..chunks {
             // SAFETY: i is in [0, chunks) so the adds and dereferences are in-bounds.
             unsafe { swap_chunk(&mut *x.add(i), &mut *y.add(i)) };

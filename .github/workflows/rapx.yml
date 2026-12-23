@@ -9,7 +9,7 @@ on:
     branches: [main]
 
 env:
-  RAPX_VERSION: "0.8.5"
+  RAPX_VERSION: "0.8.83"
   Z3_VERSION: "5.5.0"
 
 jobs:
@@ -51,7 +51,7 @@ jobs:
           export RUSTFLAGS="--cfg=rapx -Aduplicate_features -Zcrate-attr=feature(register_tool) -Zcrate-attr=register_tool(rapx)"
           export __CARGO_TESTS_ONLY_SRC_ROOT="$(pwd)/library"
           cd library/core
-          cargo rapx verify --module slice --mode targeted 2>&1 | tee /tmp/rapx-output.txt
+          cargo rapx verify --module slice --mode targeted --path-limit 8192 2>&1 | tee /tmp/rapx-output.txt
 
       - name: Publish and check the RAPx summary
         if: ${{ !cancelled() && steps.verify.outcome != 'skipped' }}

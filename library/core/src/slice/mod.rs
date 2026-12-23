@@ -1053,6 +1053,7 @@ impl<T> [T] {
 
             let mut i = 0;
             #[safety::loop_invariant(i <= n)]
+            #[cfg_attr(rapx, rapx::loops::invariant(i <= n))]
             #[cfg_attr(kani,
                        kani::loop_modifies(
                            unsafe {slice::from_raw_parts_mut(a.as_mut_ptr(), n)},
@@ -3054,6 +3055,8 @@ impl<T> [T] {
         // returns Equal. We want the number of loop iterations to depend *only*
         // on the size of the input slice so that the CPU can reliably predict
         // the loop count.
+        #[cfg_attr(rapx, rapx::loops::invariant(size > 0))]
+        #[cfg_attr(rapx, rapx::loops::invariant(base + size <= self.len()))]
         while size > 1 {
             let half = size / 2;
             let mid = base + half;
@@ -3879,6 +3882,9 @@ impl<T> [T] {
         // thus `next_read > next_write - 1` is too.
         unsafe {
             // Avoid bounds checks by using raw pointers.
+            #[cfg_attr(rapx, rapx::loops::invariant(next_write >= 1))]
+            #[cfg_attr(rapx, rapx::loops::invariant(next_write <= next_read))]
+            #[cfg_attr(rapx, rapx::loops::invariant(next_read <= len))]
             while next_read < len {
                 let ptr_read = ptr.add(next_read);
                 let prev_ptr_write = ptr.add(next_write - 1);
@@ -4648,7 +4654,7 @@ impl<T> [T] {
             ((suffix.as_ptr()).add(suffix.len()) == (self.as_ptr()).add(self.len())) )
         )
     )]
-    #[cfg_attr(rapx, rapx::requires(ValidTransmute(T, U)))]
+    #[cfg_attr(rapx, rapx::requires(SubsliceTransmute([T], [U])))]
     #[cfg_attr(rapx, rapx::verify)]
     pub unsafe fn align_to<U>(&self) -> (&[T], &[U], &[T]) {
         // Note that most of this function will be constant-evaluated,
@@ -4745,7 +4751,7 @@ impl<T> [T] {
             ((suffix.as_ptr()).add(suffix.len()) == old((self.as_ptr()).add(self.len())))
         ))
     )]
-    #[cfg_attr(rapx, rapx::requires(ValidTransmute(T, U)))]
+    #[cfg_attr(rapx, rapx::requires(SubsliceTransmute([T], [U])))]
     #[cfg_attr(rapx, rapx::verify)]
     pub unsafe fn align_to_mut<U>(&mut self) -> (&mut [T], &mut [U], &mut [T]) {
         // Note that most of this function will be constant-evaluated,
@@ -5351,6 +5357,7 @@ impl<T> [T] {
         // in bounds of `self`.
         unsafe {
             #[cfg_attr(rapx, rapx::loops::invariant(i <= N))]
+            #[cfg_attr(rapx, rapx::loops::invariant(Init(arr, &mut I::Output, i)))]
             for i in 0..N {
                 let idx = indices.get_unchecked(i).clone();
                 arr_ptr.cast::<&mut I::Output>().add(i).write(&mut *slice.get_unchecked_mut(idx));
@@ -5783,7 +5790,7 @@ impl [f64] {
 /// `T` must implement one of `Copy` or `TrivialClone`.
 #[track_caller]
 #[cfg_attr(rapx, rapx::verify)]
-#[cfg_attr(rapx, rapx::requires(any(Trait(T, Copy), Trait(T, TrivialClone))))]
+#[cfg_attr(rapx, rapx::requires::any(Trait(T, Copy), Trait(T, TrivialClone)))]
 const unsafe fn copy_from_slice_impl<T: Clone>(dest: &mut [T], src: &[T]) {
     // The panic code path was put into a cold function to not bloat the
     // call site.
@@ -5913,10 +5920,13 @@ fn get_disjoint_check_valid<I: GetDisjointMutIndex, const N: usize>(
 ) -> Result<(), GetDisjointMutError> {
     // NB: The optimizer should inline the loops into a sequence
     // of instructions without additional branching.
+    #[cfg_attr(rapx, rapx::loops::invariant(IndicesInBound(indices[..i], len)))]
+    #[cfg_attr(rapx, rapx::loops::invariant(NonOverlap(indices[..i])))]
     for (i, idx) in indices.iter().enumerate() {
         if !idx.is_in_bounds(len) {
             return Err(GetDisjointMutError::IndexOutOfBounds);
         }
+        #[cfg_attr(rapx, rapx::loops::invariant(NonOverlap(indices[..i - remaining()], indices[i])))]
         for idx2 in &indices[..i] {
             if idx.is_overlapping(idx2) {
                 return Err(GetDisjointMutError::OverlappingIndices);
@@ -5969,9 +5979,11 @@ impl fmt::Display for GetDisjointMutError {
 /// If `is_in_bounds()` returns `true` and `is_overlapping()` returns `false`,
 /// it must be safe to index the slice with the indices.
 #[unstable(feature = "get_disjoint_mut_helpers", issue = "none")]
+#[cfg_attr(rapx, rapx::traits::ensures(Clone::clone, return = mem(self)@fn_entry))]
 pub impl(self) unsafe trait GetDisjointMutIndex: Clone {
     /// Returns `true` if `self` is in bounds for `len` slice elements.
     #[unstable(feature = "get_disjoint_mut_helpers", issue = "none")]
+    #[cfg_attr(rapx, rapx::ensures(IndexInBound(self, len) if return == true))]
     fn is_in_bounds(&self, len: usize) -> bool;
 
     /// Returns `true` if `self` overlaps with `other`.
@@ -5979,6 +5991,7 @@ pub impl(self) unsafe trait GetDisjointMutIndex: Clone {
     /// Note that we don't consider zero-length ranges to overlap at the beginning or the end,
     /// but do consider them to overlap in the middle.
     #[unstable(feature = "get_disjoint_mut_helpers", issue = "none")]
+    #[cfg_attr(rapx, rapx::ensures(IndicesDisjoint(self, other) if return == false))]
     fn is_overlapping(&self, other: &Self) -> bool;
 }
 

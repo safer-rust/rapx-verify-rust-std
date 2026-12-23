@@ -169,6 +169,11 @@ const unsafe fn ptr_rotate_gcd<T>(left: usize, mid: *mut T, right: usize) {
     // of reading one temporary once, copying backwards, and then writing that temporary at
     // the very end. This is possibly due to the fact that swapping or replacing temporaries
     // uses only one memory address in the loop instead of needing to manage two.
+    #[cfg_attr(rapx, rapx::loops::invariant(i > 0))]
+    #[cfg_attr(rapx, rapx::loops::invariant(i < left + right))]
+    #[cfg_attr(rapx, rapx::loops::invariant(gcd > 0))]
+    #[cfg_attr(rapx, rapx::loops::invariant(gcd <= right))]
+    #[cfg_attr(rapx, rapx::loops::invariant(gcd <= i))]
     loop {
         // [long-safety-expl]
         // SAFETY: callers must ensure `[left, left+mid+right)` are all valid for reading and
@@ -209,6 +214,10 @@ const unsafe fn ptr_rotate_gcd<T>(left: usize, mid: *mut T, right: usize) {
     // finish the chunk with more rounds
     // FIXME(const-hack): Use `for start in 1..gcd` when available in const
     let mut start = 1;
+    #[cfg_attr(rapx, rapx::loops::invariant(start >= 1))]
+    #[cfg_attr(rapx, rapx::loops::invariant(start <= gcd))]
+    #[cfg_attr(rapx, rapx::loops::invariant(gcd <= left))]
+    #[cfg_attr(rapx, rapx::loops::invariant(gcd <= right))]
     while start < gcd {
         // SAFETY: `gcd` is at most equal to `right` so all values in `1..gcd` are valid for
         // reading and writing as per the function's safety contract, see [long-safety-expl]
@@ -221,6 +230,8 @@ const unsafe fn ptr_rotate_gcd<T>(left: usize, mid: *mut T, right: usize) {
         // `i < left+right` so `x+i = mid-left+i` is always valid for reading and writing
         // according to the function's safety contract.
         i = start + right;
+        #[cfg_attr(rapx, rapx::loops::invariant(i < left + right))]
+        #[cfg_attr(rapx, rapx::loops::invariant(i != start))]
         loop {
             // SAFETY: see [long-safety-expl] and [safety-expl-addition]
             tmp = unsafe { x.add(i).replace(tmp) };
@@ -259,12 +270,16 @@ const unsafe fn ptr_rotate_gcd<T>(left: usize, mid: *mut T, right: usize) {
 /// The specified range must be valid for reading and writing.
 #[inline]
 const unsafe fn ptr_rotate_swap<T>(mut left: usize, mut mid: *mut T, mut right: usize) {
+    #[cfg_attr(rapx, rapx::loops::invariant(left > 0))]
+    #[cfg_attr(rapx, rapx::loops::invariant(right > 0))]
     loop {
         if left >= right {
             // Algorithm 3
             // There is an alternate way of swapping that involves finding where the last swap
             // of this algorithm would be, and swapping using that last chunk instead of swapping
             // adjacent chunks like this algorithm is doing, but this way is still faster.
+            #[cfg_attr(rapx, rapx::loops::invariant(left >= right))]
+            #[cfg_attr(rapx, rapx::loops::invariant(right > 0))]
             loop {
                 // SAFETY:
                 // `left >= right` so `[mid-right, mid+right)` is valid for reading and writing
@@ -281,6 +296,8 @@ const unsafe fn ptr_rotate_swap<T>(mut left: usize, mut mid: *mut T, mut right: 
             }
         } else {
             // Algorithm 3, `left < right`
+            #[cfg_attr(rapx, rapx::loops::invariant(right >= left))]
+            #[cfg_attr(rapx, rapx::loops::invariant(left > 0))]
             loop {
                 // SAFETY: `[mid-left, mid+left)` is valid for reading and writing because
                 // `left < right` so `mid+left < mid+right`.
