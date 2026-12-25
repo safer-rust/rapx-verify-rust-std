@@ -1442,6 +1442,8 @@ pub const unsafe fn swap<T>(x: *mut T, y: *mut T) {
 #[track_caller]
 #[cfg_attr(rapx, rapx::requires(ValidPtr(x, T, count)))]
 #[cfg_attr(rapx, rapx::requires(Align(x, T)))]
+#[cfg_attr(rapx, rapx::requires(ValidPtr(y, T, count)))]
+#[cfg_attr(rapx, rapx::requires(Align(y, T)))]
 #[cfg_attr(rapx, rapx::requires(NonOverlap(x, y, T, count)))]
 pub const unsafe fn swap_nonoverlapping<T>(x: *mut T, y: *mut T, count: usize) {
     ub_checks::assert_unsafe_precondition!(
